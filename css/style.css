@@ -16,7 +16,7 @@
   --font: 'Inter', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
   --mono: ui-monospace, 'SF Mono', Consolas, 'Liberation Mono', monospace;
   color-scheme: dark;
-}
+} 
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }

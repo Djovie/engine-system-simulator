@@ -4,7 +4,7 @@
  * ESP32 BLE Configurator - EngineBLE client
  * Protocol source: firmware-reference/EngineBLE.cpp (verified).
  * Items marked UNVERIFIED depend on EngineSimulator.h, which is not in the reference folder.
- */
+ */ 
 
 (() => {
   const APP_VERSION = '1.0.0';
