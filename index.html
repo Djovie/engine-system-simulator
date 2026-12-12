@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1220">
+  <title>ESP32 BLE Configurator</title>
+  <!-- To change the app icon, replace assets/icon.png (same file name). No code changes needed. -->
+  <link rel="icon" href="assets/icon.png" type="image/png">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" defer></script>
+  <script src="js/app.js" defer></script>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="brand">
+      <img class="brand-logo" src="assets/icon.png" alt="Application logo">
+      <div class="brand-text">
+        <h1>ESP32 BLE Configurator</h1>
+        <span>Engine Simulator Control</span>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <div class="conn-pill" id="connPill" data-state="disconnected">
+        <span class="dot"></span>
+        <span id="connLabel">Disconnected</span>
+      </div>
+      <button class="btn btn-primary" id="btnConnect"><i data-lucide="bluetooth"></i><span>Connect</span></button>
+      <button class="btn btn-ghost" id="btnReconnect" hidden><i data-lucide="refresh-cw"></i><span>Reconnect</span></button>
+      <button class="btn btn-ghost" id="btnDisconnect" hidden><i data-lucide="bluetooth-off"></i><span>Disconnect</span></button>
+      <button class="btn btn-icon" id="btnSettings" title="Settings" aria-label="Settings"><i data-lucide="settings"></i></button>
+    </div>
+  </header>
+
+  <main class="content">
+    <section class="banner banner-error" id="unsupportedBanner" hidden>
+      <i data-lucide="alert-triangle"></i>
+      <div>
+        <strong>Web Bluetooth is not available in this browser.</strong>
+        <p>Use Google Chrome, Microsoft Edge, or Opera on desktop or Android, and open this page over HTTPS (or http://localhost). Safari and Firefox do not support Web Bluetooth. On iOS, no browser supports it.</p>
+      </div>
+    </section>
+
+    <section class="banner banner-error" id="errorBanner" hidden>
+      <i data-lucide="x-circle"></i>
+      <div>
+        <strong>Connection problem</strong>
+        <p id="errorBannerText"></p>
+      </div>
+      <button class="btn btn-icon btn-small" id="btnDismissError" aria-label="Dismiss"><i data-lucide="x"></i></button>
+    </section>
+
+    <section class="empty-state" id="emptyState">
+      <img src="assets/icon.png" alt="" class="empty-logo">
+      <h2>No device connected</h2>
+      <p>Power the ESP32 and press <strong>Connect</strong>. The device advertises as <code id="emptyDeviceName">BLE_RND-Sim</code>.</p>
+    </section>
+
+    <section class="dashboard" id="dashboard" hidden>
+      <div class="dash-header">
+        <h2>Engine Simulators</h2>
+        <div class="dash-meta">
+          <span class="meta-chip" id="telemetryChip"><i data-lucide="activity"></i><span id="telemetryStatus">Waiting for telemetry</span></span>
+        </div>
+      </div>
+      <div class="engine-grid" id="engineGrid"></div>
+    </section>
+  </main>
+
+  <!-- Manual parameter override dialog -->
+  <dialog class="modal modal-wide" id="overrideDialog">
+    <div class="modal-head">
+      <h3 id="overrideTitle">Manual Parameters</h3>
+      <button class="btn btn-icon btn-small" data-close="overrideDialog" aria-label="Close"><i data-lucide="x"></i></button>
+    </div>
+    <div class="modal-body">
+      <p class="hint">Set a value and press <strong>Apply</strong> on a row to send it to the ESP32. Active overrides are highlighted. Ranges shown are interface limits; the ESP32 has the final say and reports <code>ERR,MANUAL</code> if it rejects a value.</p>
+      <div class="param-list" id="paramList"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-danger-ghost" id="btnResetAll"><i data-lucide="rotate-ccw"></i><span>Reset All Overrides</span></button>
+      <div class="spacer"></div>
+      <button class="btn btn-ghost" id="btnOverrideCancel">Cancel</button>
+      <button class="btn btn-primary" id="btnOverrideApplyAll">Apply Changed</button>
+    </div>
+  </dialog>
+
+  <!-- Settings dialog -->
+  <dialog class="modal" id="settingsDialog">
+    <div class="modal-head">
+      <h3>Settings</h3>
+      <button class="btn btn-icon btn-small" data-close="settingsDialog" aria-label="Close"><i data-lucide="x"></i></button>
+    </div>
+    <div class="modal-body">
+      <details class="acc" open>
+        <summary><i data-lucide="bluetooth"></i> BLE Connection</summary>
+        <dl class="kv">
+          <dt>Status</dt><dd id="setConnStatus">Disconnected</dd>
+          <dt>Device name</dt><dd id="setDeviceName">-</dd>
+          <dt>Service UUID</dt><dd class="mono" id="setServiceUuid"></dd>
+          <dt>Telemetry UUID</dt><dd class="mono" id="setTelemetryUuid"></dd>
+          <dt>Command UUID</dt><dd class="mono" id="setCommandUuid"></dd>
+        </dl>
+      </details>
+
+      <details class="acc">
+        <summary><i data-lucide="activity"></i> Telemetry</summary>
+        <dl class="kv">
+          <dt>Packets received</dt><dd id="setPacketCount">0</dd>
+          <dt>Invalid packets</dt><dd id="setInvalidCount">0</dd>
+          <dt>Last packet</dt><dd id="setLastPacket">-</dd>
+          <dt>Commands sent</dt><dd id="setCmdCount">0</dd>
+          <dt>Commands failed</dt><dd id="setCmdFailCount">0</dd>
+        </dl>
+      </details>
+
+      <details class="acc">
+        <summary><i data-lucide="monitor"></i> Display Preferences</summary>
+        <label class="field-row">
+          <span>Compact engine cards</span>
+          <input type="checkbox" id="prefCompact">
+        </label>
+        <label class="field-row">
+          <span>Show extra telemetry (pressures, temperatures, fuel, hours)</span>
+          <input type="checkbox" id="prefExtra" checked>
+        </label>
+        <label class="field-row">
+          <span>Stale telemetry timeout</span>
+          <select id="prefStale">
+            <option value="3000">3 s</option>
+            <option value="5000" selected>5 s</option>
+            <option value="10000">10 s</option>
+          </select>
+        </label>
+      </details>
+
+      <details class="acc">
+        <summary><i data-lucide="sliders-horizontal"></i> Parameter Configuration</summary>
+        <label class="field-row">
+          <span>Confirm before Reset All Overrides</span>
+          <input type="checkbox" id="prefConfirmReset" checked>
+        </label>
+        <label class="field-row">
+          <span>Send load slider value on release only</span>
+          <input type="checkbox" id="prefLoadOnRelease" checked>
+        </label>
+      </details>
+
+      <details class="acc">
+        <summary><i data-lucide="info"></i> Application</summary>
+        <dl class="kv">
+          <dt>Name</dt><dd>ESP32 BLE Configurator</dd>
+          <dt>Version</dt><dd id="setVersion"></dd>
+          <dt>Protocol</dt><dd>EngineBLE (text, comma-separated)</dd>
+        </dl>
+      </details>
+    </div>
+    <div class="modal-foot">
+      <div class="spacer"></div>
+      <button class="btn btn-primary" data-close="settingsDialog">Done</button>
+    </div>
+  </dialog>
+
+  <!-- Confirmation dialog -->
+  <dialog class="modal modal-small" id="confirmDialog">
+    <div class="modal-head"><h3 id="confirmTitle">Confirm</h3></div>
+    <div class="modal-body"><p id="confirmMessage"></p></div>
+    <div class="modal-foot">
+      <div class="spacer"></div>
+      <button class="btn btn-ghost" id="confirmNo">Cancel</button>
+      <button class="btn btn-danger" id="confirmYes">Confirm</button>
+    </div>
+  </dialog>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+</body>
+</html>

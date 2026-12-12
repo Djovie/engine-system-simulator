@@ -1,0 +1,8 @@
+# Firmware reference files are private working material, not part of the web app
+firmware-reference/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+node_modules/
