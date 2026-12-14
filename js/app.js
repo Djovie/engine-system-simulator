@@ -42,8 +42,8 @@
     { code: 'OP', label: 'Oil Pressure', unit: 'kPa', min: 0, max: 1000, step: 1, field: 'oilP' },
     { code: 'FP', label: 'Fuel Pressure', unit: 'kPa', min: 0, max: 1000, step: 1, field: 'fuelP' },
     { code: 'FR', label: 'Fuel Rate', unit: 'L/h', min: 0, max: 500, step: 0.1, field: 'fuelRate' },
-    { code: 'CT', label: 'Coolant Temperature', unit: 'Â°C', min: -40, max: 150, step: 1, field: 'coolant' },
-    { code: 'OT', label: 'Oil Temperature', unit: 'Â°C', min: -40, max: 150, step: 1, field: 'oilT' },
+    { code: 'CT', label: 'Coolant Temperature', unit: '°C', min: -40, max: 150, step: 1, field: 'coolant' },
+    { code: 'OT', label: 'Oil Temperature', unit: '°C', min: -40, max: 150, step: 1, field: 'oilT' },
     { code: 'BV', label: 'Battery Voltage', unit: 'V', min: 0, max: 32, step: 0.1, field: 'batt' },
     { code: 'LOAD', label: 'Engine Load', unit: '%', min: 0, max: 100, step: 1, field: 'load', isLoad: true }
   ];
@@ -407,7 +407,6 @@
       this.cards = [];
       this.loadTimers = {};
       this.overrideEngine = null;
-      this.powerCards = [];
       this.ble = new BleClient({
         onMessage: (line) => this.onMessage(line),
         onDisconnected: (info) => this.onDisconnected(info)
@@ -426,7 +425,6 @@
       $('setVersion').textContent = APP_VERSION;
 
       this.buildCards();
-      this.buildPower();
       this.applyPrefsToInputs();
       this.applyPrefsToCards();
       this.bindEvents();
@@ -446,6 +444,7 @@
 
     cardHtml(n) {
       const scen = SCENARIOS.map((s) => "<option value='" + s.code + "'>" + s.label + '</option>').join('');
+      const pscen = POWER_SCENARIOS.map((s) => "<option value='" + s.code + "'>" + s.label + '</option>').join('');
       const extra = (f, label, unit) =>
         "<div class='extra-item'><div class='label'>" + label + "</div><div><span class='value' data-f='" + f + "'>--</span><span class='unit'>" + unit + '</span></div></div>';
       return `<article class='engine-card' data-engine='${n}' data-state='UNKNOWN' data-stale='true' data-compact='false'>
@@ -473,8 +472,13 @@
             <input type='number' min='0' max='100' step='1' value='0' data-act='loadNum' aria-label='Engine ${n} load value'>
           </div>
           <div class='select-row'>
-            <span class='field-label'>Scenario</span>
+            <span class='field-label'>Engine Scenario</span>
             <select data-act='scenario' aria-label='Engine ${n} scenario'><option value='' disabled selected>Select scenario...</option>${scen}</select>
+          </div>
+          <div class='select-row'>
+            <span class='field-label'>Power Scenario</span>
+            <select data-act='powerScenario' aria-label='Engine ${n} power scenario'><option value='' disabled selected>Select scenario...</option>${pscen}</select>
+            <span class='power-applied' data-state='unknown' data-f='pnote'>Applied: unknown</span>
           </div>
           <button class='btn' data-act='params'><i data-lucide='sliders-horizontal'></i><span>Manual Parameters</span><span class='override-count' data-f='count' hidden>0</span></button>
         </div>
@@ -500,6 +504,10 @@
           num: root.querySelector("[data-act='loadNum']"),
           scen: root.querySelector("[data-act='scenario']"),
           params: root.querySelector("[data-act='params']"),
+          pscen: root.querySelector("[data-act='powerScenario']"),
+          pnote: q('pnote'),
+          powerApplied: null,
+          powerError: null,
           loadCommanded: false,
           scenario: ''
         };
@@ -553,12 +561,12 @@
       c.range.disabled = !on;
       c.num.disabled = !on;
       c.scen.disabled = !on;
+      c.pscen.disabled = !on;
       c.params.disabled = !on;
     }
 
     updateAllControls() {
       for (let n = 1; n <= CONFIG.engineCount; n += 1) this.updateControls(n);
-      this.updatePowerControls();
     }
 
     updateOverrideBadge(n) {
@@ -760,126 +768,101 @@
       else select.value = c.scenario;
     }
 
-    /* ----- power meter section (additive; Engine code is untouched) ----- */
+    /* ----- power scenario (Power Meter n is paired with Engine n, shown in the Engine card) ----- */
 
     powerLabel(code) {
       const s = POWER_SCENARIOS.find((x) => x.code === code);
       return s ? s.label : code;
     }
 
-    buildPower() {
-      const grid = $('powerGrid');
-      if (!grid) return;
-      const opts = POWER_SCENARIOS.map((s) => "<option value='" + s.code + "'>" + s.label + '</option>').join('');
-      let html = '';
-      for (let n = 1; n <= POWER_METER_COUNT; n += 1) {
-        html += `<article class='engine-card power-card' data-meter='${n}' data-mode='unknown'>
-          <div class='card-head'>
-            <div class='engine-title'><h3>Power Meter ${n}</h3><div class='engine-sa'>Meter ${n}</div></div>
-            <span class='state-badge' data-f='pbadge'>UNKNOWN</span>
-          </div>
-          <div class='select-row'>
-            <span class='field-label'>Fault scenario</span>
-            <select data-pwr='sel' aria-label='Power meter ${n} scenario'>${opts}</select>
-          </div>
-          <div class='btn-row'>
-            <button class='btn btn-primary' data-pwr='apply'><span>Apply Scenario</span></button>
-            <button class='btn' data-pwr='normal'><span>Return to NORMAL</span></button>
-          </div>
-          <div class='card-foot'><span class='comm-status' data-f='pnote'>Applied scenario unknown</span></div>
-        </article>`;
-      }
-      grid.innerHTML = html;
-      this.powerCards = Array.from(grid.querySelectorAll('.power-card')).map((root) => ({
-        root,
-        sel: root.querySelector("[data-pwr='sel']"),
-        apply: root.querySelector("[data-pwr='apply']"),
-        normal: root.querySelector("[data-pwr='normal']"),
-        badge: root.querySelector("[data-f='pbadge']"),
-        note: root.querySelector("[data-f='pnote']"),
-        applied: null
-      }));
-      grid.addEventListener('click', (e) => {
-        const b = e.target.closest('button[data-pwr]');
-        if (!b || b.disabled) return;
-        const n = Number(b.closest('.power-card').dataset.meter);
-        const c = this.powerCards[n - 1];
-        if (b.dataset.pwr === 'apply') {
-          this.sendPowerScenario(n, c.sel.value, b);
-        } else if (b.dataset.pwr === 'normal') {
-          c.sel.value = 'N';
-          this.sendPowerScenario(n, 'N', b);
-        }
-      });
-      grid.addEventListener('change', (e) => {
-        const card = e.target.closest('.power-card');
-        if (card && e.target.dataset.pwr === 'sel') this.refreshPowerCard(Number(card.dataset.meter));
-      });
-      this.resetPowerStatus();
-    }
-
     refreshPowerCard(n) {
-      const c = this.powerCards[n - 1];
+      const c = this.cards[n - 1];
       if (!c) return;
-      if (c.applied === null) {
-        c.root.dataset.mode = 'unknown';
-        c.badge.textContent = 'UNKNOWN';
-        c.note.textContent = 'Applied scenario unknown';
+      if (c.powerApplied === null) {
+        if (c.powerError) {
+          c.pnote.dataset.state = 'error';
+          c.pnote.textContent = 'No Power reply: ' + c.powerError;
+          return;
+        }
+        c.pnote.dataset.state = 'unknown';
+        c.pnote.textContent = 'Applied: unknown';
         return;
       }
-      const normal = c.applied === 'N';
-      c.root.dataset.mode = normal ? 'normal' : 'testing';
-      c.badge.textContent = normal ? 'NORMAL' : 'TESTING';
-      let text = 'Applied: ' + this.powerLabel(c.applied);
-      if (c.sel.value !== c.applied) text += ' | selected: ' + this.powerLabel(c.sel.value) + ' (not applied)';
-      c.note.textContent = text;
+      c.pnote.dataset.state = c.powerApplied === 'N' ? 'normal' : 'testing';
+      c.pnote.textContent = 'Applied: ' + this.powerLabel(c.powerApplied);
     }
 
     setPowerApplied(n, code) {
-      const c = this.powerCards[n - 1];
+      const c = this.cards[n - 1];
       if (!c) return;
-      c.applied = code;
-      c.sel.value = code;
+      c.powerApplied = code;
+      c.powerError = null;
+      c.pscen.value = code;
       this.refreshPowerCard(n);
     }
 
+    powerFailText(message) {
+      if (/Unknown module/.test(message)) return 'firmware has no Power module (ESP32 replied ERR,MODULE)';
+      if (/timeout/i.test(message)) return 'no response from the ESP32 (timeout)';
+      return message;
+    }
+
     resetPowerStatus() {
-      this.powerCards.forEach((c, i) => { c.applied = null; this.refreshPowerCard(i + 1); });
+      this.cards.forEach((c, i) => {
+        c.powerApplied = null;
+        c.powerError = null;
+        c.pscen.value = '';
+        this.refreshPowerCard(i + 1);
+      });
     }
 
-    updatePowerControls() {
-      const on = this.state === 'connected';
-      this.powerCards.forEach((c) => { c.sel.disabled = !on; c.apply.disabled = !on; c.normal.disabled = !on; });
-    }
-
-    async sendPowerScenario(n, code, button) {
+    // Sends P,<n>,C,<code> as soon as the dropdown changes. The label only changes after ACK.
+    async sendPowerScenario(n, select) {
+      const c = this.cards[n - 1];
+      const code = select.value;
+      const revert = () => { select.value = c.powerApplied === null ? '' : c.powerApplied; };
       if (!POWER_SCENARIOS.some((s) => s.code === code)) {
         this.toast('Power meter ' + n + ': invalid scenario', 'error');
+        revert();
         return false;
       }
-      const ok = await this.run(Protocol.powerScenario(n, code), {
-        button,
-        ok: 'Power meter ' + n + ': ' + this.powerLabel(code) + ' acknowledged'
-      });
-      if (ok) this.setPowerApplied(n, code);
-      return ok;
+      if (this.state !== 'connected') {
+        this.toast('Not connected to the ESP32', 'error');
+        revert();
+        return false;
+      }
+      try {
+        await this.commands.send(Protocol.powerScenario(n, code));
+      } catch (err) {
+        const why = this.powerFailText(err.message);
+        this.toast('Power meter ' + n + ': ' + why, 'error');
+        if (c.powerApplied === null) c.powerError = why;
+        revert();
+        this.refreshPowerCard(n);
+        return false;
+      }
+      this.toast('Power meter ' + n + ': ' + this.powerLabel(code) + ' acknowledged', 'success');
+      this.setPowerApplied(n, code);
+      return true;
     }
 
     // Reads each meter's current scenario (P,n,Q). Stops quietly at the first failure,
     // for example when the connected firmware has no Power module yet.
     async queryPowerStatus() {
-      const note = $('powerNote');
       for (let n = 1; n <= POWER_METER_COUNT; n += 1) {
         if (this.state !== 'connected') return;
         try {
           // eslint-disable-next-line no-await-in-loop
           await this.commands.send(Protocol.powerQuery(n));
         } catch (err) {
-          if (note) note.textContent = 'Power commands not answered by the ESP32 (needs the PowerBLE firmware patch)';
+          const why = this.powerFailText(err.message);
+          if (this.state === 'connected') {
+            this.cards.forEach((c, i) => { if (c.powerApplied === null) { c.powerError = why; this.refreshPowerCard(i + 1); } });
+            this.toast('Power meters not available: ' + why, 'warn', 6000);
+          }
           return;
         }
       }
-      if (note) note.textContent = 'Simulated faults only. Reported by the ESP32';
     }
 
     /* ----- manual parameter dialog ----- */
@@ -1114,6 +1097,7 @@
         if (t.dataset.act === 'loadRange' && this.prefs.loadOnRelease) this.sendLoad(n, t.value);
         else if (t.dataset.act === 'loadNum') this.sendLoad(n, t.value).then((ok) => { if (ok) c.range.value = t.value; });
         else if (t.dataset.act === 'scenario') this.sendScenario(n, t);
+        else if (t.dataset.act === 'powerScenario') this.sendPowerScenario(n, t);
       });
 
       const list = $('paramList');

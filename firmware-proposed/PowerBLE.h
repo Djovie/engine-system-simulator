@@ -68,7 +68,13 @@ private:
     PowerSimulator* meters_[POWER_BLE_MAX_METERS];
     uint8_t count_;
 
-    static const char* const CODES[11];
+    // Function-local table: valid in C++11 (an inline static member would need C++17).
+    static const char* const* codes() {
+        static const char* const table[11] = {
+            "N", "NL", "OL", "OC", "UV", "OV", "UF", "OF", "LP", "PI", "GF"
+        };
+        return table;
+    }
 
     static bool err(char* reply, size_t size, const char* reason) {
         snprintf(reply, size, "ERR,P,%s", reason);
@@ -77,19 +83,15 @@ private:
 
     static bool parse(const char* v, PowerScenario& out) {
         for (uint8_t i = 0; i < 11; i++) {
-            if (strcmp(v, CODES[i]) == 0) { out = static_cast<PowerScenario>(i); return true; }
+            if (strcmp(v, codes()[i]) == 0) { out = static_cast<PowerScenario>(i); return true; }
         }
         return false;
     }
 
     static const char* code(PowerScenario s) {
         uint8_t i = static_cast<uint8_t>(s);
-        return i < 11 ? CODES[i] : "N";
+        return i < 11 ? codes()[i] : "N";
     }
-};
-
-inline const char* const PowerBLE::CODES[11] = {
-    "N", "NL", "OL", "OC", "UV", "OV", "UF", "OF", "LP", "PI", "GF"
 };
 
 #endif

@@ -17,8 +17,8 @@
     <div class="brand">
       <img class="brand-logo" src="assets/icon.png" alt="Application logo">
       <div class="brand-text">
-        <h1>ESP32 BLE Configurator</h1>
-        <span>Engine Simulator Control</span>
+        <h1>Full System Engine Simulator</h1>
+        <span>Device Configurator</span>
       </div>
     </div>
 
@@ -55,7 +55,7 @@
     <section class="empty-state" id="emptyState">
       <img src="assets/icon.png" alt="" class="empty-logo">
       <h2>No device connected</h2>
-      <p>Power the ESP32 and press <strong>Connect</strong>. The device advertises as <code id="emptyDeviceName">BLE_RND-Sim</code>.</p>
+      <p>Power the device and press <strong>Connect</strong>. The device advertises as <code id="emptyDeviceName">BLE_RND-Sim</code>.</p>
     </section>
 
     <section class="dashboard" id="dashboard" hidden>
@@ -66,14 +66,6 @@
         </div>
       </div>
       <div class="engine-grid" id="engineGrid"></div>
-
-      <div class="dash-header section-gap">
-        <h2>Power Meters</h2>
-        <div class="dash-meta">
-          <span class="meta-chip"><i data-lucide="zap"></i><span id="powerNote">Simulated faults only. Reported by the ESP32</span></span>
-        </div>
-      </div>
-      <div class="engine-grid" id="powerGrid"></div>
     </section>
   </main>
 
@@ -159,6 +151,7 @@
       <details class="acc">
         <summary><i data-lucide="info"></i> Application</summary>
         <dl class="kv">
+          <dt>Developer</dt><dd>Sahdad Jovito</dd>
           <dt>Name</dt><dd>ESP32 BLE Configurator</dd>
           <dt>Version</dt><dd id="setVersion"></dd>
           <dt>Protocol</dt><dd>EngineBLE (text, comma-separated)</dd>
