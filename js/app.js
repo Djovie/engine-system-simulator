@@ -458,7 +458,7 @@
         </div>
         <div class='extra-grid' data-f='extraGrid'>
           ${extra('boost', 'Boost', 'kPa')}${extra('oilP', 'Oil Press.', 'kPa')}${extra('fuelP', 'Fuel Press.', 'kPa')}
-          ${extra('coolant', 'Coolant', 'Â°C')}${extra('oilT', 'Oil Temp.', 'Â°C')}${extra('batt', 'Battery', 'V')}
+          ${extra('coolant', 'Coolant', '°C')}${extra('oilT', 'Oil Temp.', '°C')}${extra('batt', 'Battery', 'V')}
           ${extra('fuelRate', 'Fuel Rate', 'L/h')}${extra('fuelUsed', 'Fuel Used', 'L')}${extra('hours', 'Hours', 'h')}
         </div>
         <div class='controls'>
